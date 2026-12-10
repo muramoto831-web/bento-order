@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ほっともっと グループ注文</title>
-  <!-- LINE LIFF SDK -->
+  <title>弁当グループ注文</title>
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -34,7 +33,8 @@
       background: var(--card); padding: 14px 16px; border-bottom: 1px solid var(--border);
       display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;
     }
-    header h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    header h1 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .ver-tag { font-size: 10px; background: var(--tab-bg); color: var(--subtext); padding: 2px 6px; border-radius: 4px; }
     .icon-btn { background: none; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 
     .nav-tabs {
@@ -55,9 +55,10 @@
       background: var(--bg); color: var(--text); font-size: 15px;
     }
     .line-badge {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700;
-      color: var(--accent); background: rgba(6, 199, 85, 0.1); padding: 8px 12px; border-radius: 8px; width: 100%;
+      display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700;
+      color: var(--accent); background: rgba(6, 199, 85, 0.12); padding: 10px 12px; border-radius: 8px; width: 100%;
     }
+    .status-note { font-size: 11px; color: var(--subtext); margin-top: 6px; word-break: break-all; }
 
     .cat-scroll {
       display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 8px; scrollbar-width: none;
@@ -119,13 +120,13 @@
       display: flex; align-items: center; justify-content: center; gap: 6px;
     }
     .hidden { display: none !important; }
-    .loader { text-align: center; padding: 30px 0; color: var(--subtext); font-size: 14px; }
+    .loader { text-align: center; padding: 30px 0; color: var(--subtext); font-size: 14px; line-height: 1.6; }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>🍱 ほっともっと注文</h1>
+  <h1>🍱 弁当注文 </h1>
   <div>
     <button class="icon-btn" onclick="loadData()">🔄 更新</button>
     <button class="icon-btn" onclick="toggleTheme()">🌓</button>
@@ -137,16 +138,14 @@
   <div class="nav-tab" id="tabSummary" onclick="switchView('summary')">みんなの集計 (<span id="orderCountBadge">0人</span>)</div>
 </div>
 
-<!-- 注文画面 -->
 <div id="viewOrder" class="container">
   <div class="card">
-    <label>注文者（LINEアカウントから自動取得）</label>
-    <!-- LINE連携成功時に表示 -->
+    <label>注文者</label>
     <div id="lineProfileBox" class="line-badge hidden">
-      <span>✅ LINE連携中：</span><span id="lineDisplayName">取得中...</span>
+      <span>✅ LINE連携中：<span id="lineDisplayName"></span></span>
     </div>
-    <!-- 外部ブラウザ（Safari/PC）で開いた場合のみ表示 -->
     <input type="text" id="userNameInput" placeholder="お名前を入力（例：田中）" onchange="saveUserName()">
+    <div id="liffStatusText" class="status-note"></div>
   </div>
 
   <div class="card" style="padding-bottom: 6px;">
@@ -158,7 +157,6 @@
   </div>
 </div>
 
-<!-- 集計画面 -->
 <div id="viewSummary" class="container hidden">
   <div class="summary-hero">
     <div style="font-size: 13px; opacity: 0.9;">全体の注文合計</div>
@@ -179,7 +177,6 @@
   <button class="line-btn" onclick="shareToLine()">💬 集計結果をLINEグループに投稿する</button>
 </div>
 
-<!-- 下部固定バー -->
 <div class="bottom-bar" id="bottomBar">
   <div class="total-box">
     あなたの注文：<span id="myQty">0</span>個<br>
@@ -189,11 +186,12 @@
 </div>
 
 <script>
-  // ★1. GASでデプロイしたウェブアプリのURLを貼り付けてください
-  const GAS_URL = 'ここにGASのURLを貼り付け';
-
-  // ★2. LINE Developersで発行されたLIFF IDを貼り付けてください
-  const LIFF_ID = 'ここにLIFF_IDを貼り付け';
+  // ==========================================================
+  // ★設定するのは下の2行だけです（他は触らなくてOKです）
+  // ==========================================================
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbyGdzNEWlvExf0tLP8NvH9rmDt9XnzLlRT03dhG8UpNEBauLJUlZ3OEttUBTlRKsZI/exec';
+  const LIFF_ID = '2013111704-qeLQjNaI';
+  // ==========================================================
 
   let menus = [];
   let orders = [];
@@ -201,27 +199,32 @@
   let selectedCategory = 'すべて';
   let isLiffLoggedIn = false;
 
-  // 初期化（LIFF初期化 → データ取得）
-  window.onload = async () => {
+  window.onload = () => {
     if (localStorage.getItem('bento_dark') === '1') {
       document.body.classList.add('dark');
     }
-
-    await initLiff();
-    await loadData();
+    restoreLocalName();
+    loadData();
+    initLiff();
   };
 
-  // LIFFの初期化とプロフィール取得
   async function initLiff() {
-    if (!LIFF_ID || LIFF_ID === 'ここにLIFF_IDを貼り付け') {
-      restoreLocalName();
+    const statusEl = document.getElementById('liffStatusText');
+    const cleanLiffId = (LIFF_ID || '').trim();
+
+    if (!cleanLiffId || cleanLiffId.indexOf('http') === 0 || cleanLiffId.length < 10) {
+      statusEl.textContent = '※LIFF ID未設定のため手入力モード';
+      return;
+    }
+    if (typeof liff === 'undefined') {
+      statusEl.textContent = '※LINE SDK読込失敗（手入力モード）';
       return;
     }
 
     try {
-      await liff.init({ liffId: LIFF_ID });
+      await liff.init({ liffId: cleanLiffId });
+
       if (liff.isInClient()) {
-        // LINEアプリ内ブラウザで開かれている場合
         if (!liff.isLoggedIn()) {
           liff.login();
           return;
@@ -232,13 +235,13 @@
         document.getElementById('userNameInput').classList.add('hidden');
         document.getElementById('lineDisplayName').textContent = profile.displayName;
         document.getElementById('lineProfileBox').classList.remove('hidden');
+        statusEl.textContent = '';
+        syncMyExistingOrder();
       } else {
-        // 外部ブラウザ（SafariやPC）で開かれた場合は手入力欄を表示
-        restoreLocalName();
+        statusEl.textContent = '※LINEアプリ内のリンクから開くと名前が自動入力されます';
       }
     } catch (err) {
-      console.error('LIFF初期化エラー:', err);
-      restoreLocalName();
+      statusEl.textContent = '※LINE連携エラー（' + (err.message || err) + '）';
     }
   }
 
@@ -270,8 +273,19 @@
   }
 
   async function loadData() {
+    const listEl = document.getElementById('menuList');
+    const cleanGasUrl = (GAS_URL || '').trim();
+
+    if (!cleanGasUrl || cleanGasUrl.indexOf('https://script.google.com') !== 0) {
+      listEl.innerHTML = '<div class="loader">GAS_URLが正しく設定されていません。<br>現在の設定値: ' + cleanGasUrl + '</div>';
+      return;
+    }
+
     try {
-      const res = await fetch(GAS_URL);
+      const res = await fetch(cleanGasUrl, {
+        method: 'GET',
+        redirect: 'follow'
+      });
       const data = await res.json();
       if (data.status === 'success') {
         menus = data.menus;
@@ -280,15 +294,17 @@
         syncMyExistingOrder();
         renderMenu();
         renderSummary();
+      } else {
+        listEl.innerHTML = '<div class="loader">データエラー: ' + JSON.stringify(data) + '</div>';
       }
     } catch (e) {
-      document.getElementById('menuList').innerHTML = '<div class="loader">読み込みに失敗しました。GASのURL設定を確認してください。</div>';
+      listEl.innerHTML = '<div class="loader">通信エラーが発生しました。<br>詳細: ' + (e.message || e) + '</div>';
     }
   }
 
   function syncMyExistingOrder() {
     const myName = document.getElementById('userNameInput').value.trim();
-    if (!myName) return;
+    if (!myName || orders.length === 0) return;
     const myOrders = orders.filter(o => o.userName === myName);
     if (myOrders.length > 0) {
       cart = {};
@@ -398,7 +414,7 @@
     btn.textContent = '送信中...';
 
     try {
-      const res = await fetch(GAS_URL, {
+      const res = await fetch(GAS_URL.trim(), {
         method: 'POST',
         body: JSON.stringify({ userName: userName, items: items })
       });
@@ -471,7 +487,6 @@
     }
   }
 
-  // LINEグループへの集計結果送信
   async function shareToLine() {
     if (orders.length === 0) {
       alert('共有する注文データがありません。');
@@ -502,7 +517,6 @@
       text += `・${u}（${data.total.toLocaleString()}円）：${data.items.join('、')}\n`;
     }
 
-    // LIFF内（グループトーク等から起動中）なら、今のトークに直接メッセージを投稿
     if (isLiffLoggedIn && liff.isInClient()) {
       try {
         await liff.sendMessages([{ type: 'text', text: text }]);
@@ -514,7 +528,6 @@
       }
     }
 
-    // 外部ブラウザや直接送信不可の場合は共有画面を開く
     const lineUrl = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
     window.open(lineUrl, '_blank');
   }
