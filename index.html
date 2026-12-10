@@ -15,6 +15,7 @@
       --primary: #e60012;
       --accent: #06c755;
       --tab-bg: #e5e7eb;
+      --highlight-bg: #fff5f5;
     }
     body.dark {
       --bg: #121212;
@@ -25,6 +26,7 @@
       --primary: #ff3b4a;
       --accent: #06c755;
       --tab-bg: #2c2c2c;
+      --highlight-bg: #2a1a1c;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; }
     body { background: var(--bg); color: var(--text); padding-bottom: 90px; transition: background 0.2s, color 0.2s; }
@@ -34,7 +36,6 @@
       display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;
     }
     header h1 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-    .ver-tag { font-size: 10px; background: var(--tab-bg); color: var(--subtext); padding: 2px 6px; border-radius: 4px; }
     .icon-btn { background: none; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 
     .nav-tabs {
@@ -59,6 +60,38 @@
       color: var(--accent); background: rgba(6, 199, 85, 0.12); padding: 10px 12px; border-radius: 8px; width: 100%;
     }
     .status-note { font-size: 11px; color: var(--subtext); margin-top: 6px; word-break: break-all; }
+
+    /* 自分の現在の注文確認カード */
+    .my-cart-card {
+      background: var(--highlight-bg);
+      border: 1.5px solid var(--primary);
+    }
+    .my-cart-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+    }
+    .my-cart-title {
+      font-size: 13px; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 6px;
+    }
+    .sync-badge {
+      font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 700;
+    }
+    .sync-badge.saved { background: var(--accent); color: #fff; }
+    .sync-badge.unsaved { background: #f59e0b; color: #fff; }
+    .my-cart-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 13px;
+    }
+    .my-cart-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .my-cart-name { flex: 1; font-weight: 600; padding-right: 8px; line-height: 1.3; }
+    .my-cart-sub { font-size: 12px; color: var(--subtext); display: block; font-weight: 400; }
+    .mini-ctrl { display: flex; align-items: center; gap: 6px; }
+    .mini-btn {
+      width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 15px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .mini-btn.plus { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .mini-qty { font-size: 14px; font-weight: 700; min-width: 16px; text-align: center; }
 
     .cat-scroll {
       display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 8px; scrollbar-width: none;
@@ -126,7 +159,7 @@
 <body>
 
 <header>
-  <h1>🍱 弁当注文 </h1>
+  <h1>🍱 弁当注文</h1>
   <div>
     <button class="icon-btn" onclick="loadData()">🔄 更新</button>
     <button class="icon-btn" onclick="toggleTheme()">🌓</button>
@@ -139,6 +172,7 @@
 </div>
 
 <div id="viewOrder" class="container">
+  <!-- 注文者情報 -->
   <div class="card">
     <label>注文者</label>
     <div id="lineProfileBox" class="line-badge hidden">
@@ -148,6 +182,19 @@
     <div id="liffStatusText" class="status-note"></div>
   </div>
 
+  <!-- 自分の選択・注文中リスト（箇条書き確認＆直接編集） -->
+  <div class="card my-cart-card hidden" id="myCartCard">
+    <div class="my-cart-header">
+      <div class="my-cart-title">
+        <span>🛒 あなたの選択内容</span>
+        <span class="sync-badge saved" id="cartSyncBadge">送信済み</span>
+      </div>
+      <button class="icon-btn" style="font-size: 11px; padding: 3px 8px;" onclick="clearMyCart()">すべてクリア</button>
+    </div>
+    <div id="myCartList"></div>
+  </div>
+
+  <!-- メニュー一覧 -->
   <div class="card" style="padding-bottom: 6px;">
     <input type="text" id="searchInput" placeholder="🔍 メニュー名で検索（例：のり弁、から揚）" oninput="renderMenu()">
     <div class="cat-scroll" id="categoryTabs"></div>
@@ -187,7 +234,7 @@
 
 <script>
   // ==========================================================
-  // ★設定するのは下の2行だけです（他は触らなくてOKです）
+  // ★設定するのは下の2行だけです
   // ==========================================================
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbyGdzNEWlvExf0tLP8NvH9rmDt9XnzLlRT03dhG8UpNEBauLJUlZ3OEttUBTlRKsZI/exec';
   const LIFF_ID = '2013111704-qeLQjNaI';
@@ -196,6 +243,7 @@
   let menus = [];
   let orders = [];
   let cart = {};
+  let savedCartSnapshot = {}; // シートに保存済みの自分の注文状態
   let selectedCategory = 'すべて';
   let isLiffLoggedIn = false;
 
@@ -213,11 +261,9 @@
     const cleanLiffId = (LIFF_ID || '').trim();
 
     if (!cleanLiffId || cleanLiffId.indexOf('http') === 0 || cleanLiffId.length < 10) {
-      statusEl.textContent = '※LIFF ID未設定のため手入力モード';
       return;
     }
     if (typeof liff === 'undefined') {
-      statusEl.textContent = '※LINE SDK読込失敗（手入力モード）';
       return;
     }
 
@@ -277,7 +323,7 @@
     const cleanGasUrl = (GAS_URL || '').trim();
 
     if (!cleanGasUrl || cleanGasUrl.indexOf('https://script.google.com') !== 0) {
-      listEl.innerHTML = '<div class="loader">GAS_URLが正しく設定されていません。<br>現在の設定値: ' + cleanGasUrl + '</div>';
+      listEl.innerHTML = '<div class="loader">GAS_URLが正しく設定されていません。</div>';
       return;
     }
 
@@ -302,16 +348,83 @@
     }
   }
 
+  // シートに自分の既存注文があれば読み込み、カートとスナップショットに反映
   function syncMyExistingOrder() {
     const myName = document.getElementById('userNameInput').value.trim();
-    if (!myName || orders.length === 0) return;
+    savedCartSnapshot = {};
+    if (!myName) {
+      renderMyCart();
+      return;
+    }
+
     const myOrders = orders.filter(o => o.userName === myName);
     if (myOrders.length > 0) {
       cart = {};
-      myOrders.forEach(o => { cart[o.itemName] = o.qty; });
-      renderMenu();
-      updateMyTotal();
+      myOrders.forEach(o => {
+        cart[o.itemName] = o.qty;
+        savedCartSnapshot[o.itemName] = o.qty;
+      });
     }
+    renderMyCart();
+    renderMenu();
+  }
+
+  // 自分の選択内容を上部に箇条書き表示＆直接操作
+  function renderMyCart() {
+    const cardEl = document.getElementById('myCartCard');
+    const listEl = document.getElementById('myCartList');
+    const badgeEl = document.getElementById('cartSyncBadge');
+    const entries = Object.entries(cart).filter(([_, qty]) => qty > 0);
+    const hasSaved = Object.keys(savedCartSnapshot).length > 0;
+
+    // カートも空で、保存済み注文もない場合は非表示
+    if (entries.length === 0 && !hasSaved) {
+      cardEl.classList.add('hidden');
+      return;
+    }
+
+    cardEl.classList.remove('hidden');
+
+    // 保存済みデータと現在のカート内容が一致しているか判定
+    const isSame = JSON.stringify(cart) === JSON.stringify(savedCartSnapshot);
+    if (isSame && hasSaved) {
+      badgeEl.textContent = '注文送信済み';
+      badgeEl.className = 'sync-badge saved';
+    } else {
+      badgeEl.textContent = '未送信の変更あり';
+      badgeEl.className = 'sync-badge unsaved';
+    }
+
+    if (entries.length === 0 && hasSaved) {
+      listEl.innerHTML = '<div style="font-size:13px; color:var(--subtext); padding:6px 0;">※すべて0個になりました。「注文を送信する」を押すと注文が取り消されます。</div>';
+      return;
+    }
+
+    listEl.innerHTML = entries.map(([name, qty]) => {
+      const item = menus.find(m => m.name === name);
+      const price = item ? item.price : 0;
+      const safeName = name.replace(/'/g, "\\'");
+      return `
+        <div class="my-cart-row">
+          <div class="my-cart-name">
+            ・${name}
+            <span class="my-cart-sub">${price.toLocaleString()}円 × ${qty} ＝ ${(price * qty).toLocaleString()}円</span>
+          </div>
+          <div class="mini-ctrl">
+            <button class="mini-btn" onclick="changeQty('${safeName}', -1)">－</button>
+            <span class="mini-qty">${qty}</span>
+            <button class="mini-btn plus" onclick="changeQty('${safeName}', 1)">＋</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function clearMyCart() {
+    if (!confirm('選択中のメニューをすべて0個に戻しますか？')) return;
+    cart = {};
+    renderMyCart();
+    renderMenu();
   }
 
   function renderCategories() {
@@ -368,6 +481,7 @@
     const next = Math.max(0, current + delta);
     if (next === 0) delete cart[name];
     else cart[name] = next;
+    renderMyCart();
     renderMenu();
   }
 
@@ -383,6 +497,16 @@
     }
     document.getElementById('myQty').textContent = totalQty;
     document.getElementById('myTotal').textContent = totalPrice.toLocaleString();
+
+    // 保存済み注文があり、カートが0個の場合はボタン文言を分かりやすく変更
+    const btn = document.getElementById('submitBtn');
+    if (totalQty === 0 && Object.keys(savedCartSnapshot).length > 0) {
+      btn.textContent = '注文を取り消す';
+    } else if (Object.keys(savedCartSnapshot).length > 0) {
+      btn.textContent = '注文を更新する';
+    } else {
+      btn.textContent = '注文を送信する';
+    }
   }
 
   async function submitOrder() {
@@ -404,6 +528,11 @@
       }
     }
 
+    if (items.length === 0 && Object.keys(savedCartSnapshot).length === 0) {
+      alert('メニューを1つ以上選択してください。');
+      return;
+    }
+
     const msg = items.length > 0
       ? `${userName}さんの注文（計${items.reduce((s,i)=>s+i.qty,0)}個）を送信しますか？`
       : `${userName}さんの注文を取り消しますか？`;
@@ -420,7 +549,7 @@
       });
       const result = await res.json();
       if (result.status === 'success') {
-        alert('注文を登録しました！');
+        alert(items.length > 0 ? '注文を登録しました！' : '注文を取り消しました！');
         await loadData();
         switchView('summary');
       } else {
@@ -430,7 +559,7 @@
       alert('通信エラーが発生しました。');
     } finally {
       btn.disabled = false;
-      btn.textContent = '注文を送信する';
+      updateMyTotal();
     }
   }
 
