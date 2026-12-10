@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ほっともっと グループ注文</title>
+  <!-- LINE LIFF SDK -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --subtext: #6b7280;
+      --border: #e5e7eb;
+      --primary: #e60012;
+      --accent: #06c755;
+      --tab-bg: #e5e7eb;
+    }
+    body.dark {
+      --bg: #121212;
+      --card: #1e1e1e;
+      --text: #f3f4f6;
+      --subtext: #9ca3af;
+      --border: #333333;
+      --primary: #ff3b4a;
+      --accent: #06c755;
+      --tab-bg: #2c2c2c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 90px; transition: background 0.2s, color 0.2s; }
+    
+    header {
+      background: var(--card); padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;
+    }
+    header h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .icon-btn { background: none; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+
+    .nav-tabs {
+      display: flex; background: var(--tab-bg); margin: 12px 16px; padding: 4px; border-radius: 10px;
+    }
+    .nav-tab {
+      flex: 1; text-align: center; padding: 8px; font-size: 14px; font-weight: 600; border-radius: 8px;
+      cursor: pointer; color: var(--subtext); transition: 0.2s;
+    }
+    .nav-tab.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+    .container { padding: 0 16px; max-width: 600px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
+
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--subtext); margin-bottom: 6px; }
+    input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 15px;
+    }
+    .line-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700;
+      color: var(--accent); background: rgba(6, 199, 85, 0.1); padding: 8px 12px; border-radius: 8px; width: 100%;
+    }
+
+    .cat-scroll {
+      display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 8px; scrollbar-width: none;
+    }
+    .cat-scroll::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      white-space: nowrap; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      background: var(--card); border: 1px solid var(--border); color: var(--subtext); cursor: pointer;
+    }
+    .cat-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .menu-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .menu-item:last-child { border-bottom: none; }
+    .menu-info { flex: 1; padding-right: 10px; }
+    .menu-cat { font-size: 10px; color: var(--primary); font-weight: 700; margin-bottom: 2px; }
+    .menu-name { font-size: 14px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; }
+    .menu-price { font-size: 13px; color: var(--subtext); font-weight: 600; }
+
+    .qty-ctrl { display: flex; align-items: center; gap: 10px; }
+    .qty-btn {
+      width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 18px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .qty-btn.plus { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .qty-val { font-size: 15px; font-weight: 700; min-width: 18px; text-align: center; }
+
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+      border-top: 1px solid var(--border); padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; z-index: 100;
+    }
+    .total-box { font-size: 13px; color: var(--subtext); }
+    .total-box strong { font-size: 18px; color: var(--text); }
+    .submit-btn {
+      background: var(--primary); color: #fff; border: none; padding: 12px 20px;
+      border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .summary-hero {
+      background: linear-gradient(135deg, var(--primary), #ff6b6b); color: #fff;
+      border-radius: 12px; padding: 16px; margin-bottom: 14px; text-align: center;
+    }
+    .summary-hero .big { font-size: 26px; font-weight: 800; margin: 4px 0; }
+    .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .summary-row:last-child { border-bottom: none; }
+    .user-block { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
+    .user-block:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .user-header { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+    .user-items { font-size: 13px; color: var(--subtext); line-height: 1.5; }
+
+    .line-btn {
+      width: 100%; background: var(--accent); color: #fff; border: none; padding: 13px;
+      border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .hidden { display: none !important; }
+    .loader { text-align: center; padding: 30px 0; color: var(--subtext); font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍱 ほっともっと注文</h1>
+  <div>
+    <button class="icon-btn" onclick="loadData()">🔄 更新</button>
+    <button class="icon-btn" onclick="toggleTheme()">🌓</button>
+  </div>
+</header>
+
+<div class="nav-tabs">
+  <div class="nav-tab active" id="tabOrder" onclick="switchView('order')">注文する</div>
+  <div class="nav-tab" id="tabSummary" onclick="switchView('summary')">みんなの集計 (<span id="orderCountBadge">0人</span>)</div>
+</div>
+
+<!-- 注文画面 -->
+<div id="viewOrder" class="container">
+  <div class="card">
+    <label>注文者（LINEアカウントから自動取得）</label>
+    <!-- LINE連携成功時に表示 -->
+    <div id="lineProfileBox" class="line-badge hidden">
+      <span>✅ LINE連携中：</span><span id="lineDisplayName">取得中...</span>
+    </div>
+    <!-- 外部ブラウザ（Safari/PC）で開いた場合のみ表示 -->
+    <input type="text" id="userNameInput" placeholder="お名前を入力（例：田中）" onchange="saveUserName()">
+  </div>
+
+  <div class="card" style="padding-bottom: 6px;">
+    <input type="text" id="searchInput" placeholder="🔍 メニュー名で検索（例：のり弁、から揚）" oninput="renderMenu()">
+    <div class="cat-scroll" id="categoryTabs"></div>
+    <div id="menuList">
+      <div class="loader">メニューを読み込み中...</div>
+    </div>
+  </div>
+</div>
+
+<!-- 集計画面 -->
+<div id="viewSummary" class="container hidden">
+  <div class="summary-hero">
+    <div style="font-size: 13px; opacity: 0.9;">全体の注文合計</div>
+    <div class="big"><span id="grandQty">0</span>個 ／ <span id="grandTotal">0</span>円</div>
+    <div style="font-size: 12px; opacity: 0.9;">※税込価格での合計です</div>
+  </div>
+
+  <div class="card">
+    <label>📦 お店への発注用まとめ（商品別）</label>
+    <div id="itemSummaryList"><div class="loader">まだ注文がありません</div></div>
+  </div>
+
+  <div class="card">
+    <label>👤 個人別の注文・集金リスト</label>
+    <div id="userSummaryList"><div class="loader">まだ注文がありません</div></div>
+  </div>
+
+  <button class="line-btn" onclick="shareToLine()">💬 集計結果をLINEグループに投稿する</button>
+</div>
+
+<!-- 下部固定バー -->
+<div class="bottom-bar" id="bottomBar">
+  <div class="total-box">
+    あなたの注文：<span id="myQty">0</span>個<br>
+    <strong><span id="myTotal">0</span>円</strong>
+  </div>
+  <button class="submit-btn" id="submitBtn" onclick="submitOrder()">注文を送信する</button>
+</div>
+
+<script>
+  // ★1. GASでデプロイしたウェブアプリのURLを貼り付けてください
+  const GAS_URL = 'ここにGASのURLを貼り付け';
+
+  // ★2. LINE Developersで発行されたLIFF IDを貼り付けてください
+  const LIFF_ID = 'ここにLIFF_IDを貼り付け';
+
+  let menus = [];
+  let orders = [];
+  let cart = {};
+  let selectedCategory = 'すべて';
+  let isLiffLoggedIn = false;
+
+  // 初期化（LIFF初期化 → データ取得）
+  window.onload = async () => {
+    if (localStorage.getItem('bento_dark') === '1') {
+      document.body.classList.add('dark');
+    }
+
+    await initLiff();
+    await loadData();
+  };
+
+  // LIFFの初期化とプロフィール取得
+  async function initLiff() {
+    if (!LIFF_ID || LIFF_ID === 'ここにLIFF_IDを貼り付け') {
+      restoreLocalName();
+      return;
+    }
+
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (liff.isInClient()) {
+        // LINEアプリ内ブラウザで開かれている場合
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        const profile = await liff.getProfile();
+        isLiffLoggedIn = true;
+        document.getElementById('userNameInput').value = profile.displayName;
+        document.getElementById('userNameInput').classList.add('hidden');
+        document.getElementById('lineDisplayName').textContent = profile.displayName;
+        document.getElementById('lineProfileBox').classList.remove('hidden');
+      } else {
+        // 外部ブラウザ（SafariやPC）で開かれた場合は手入力欄を表示
+        restoreLocalName();
+      }
+    } catch (err) {
+      console.error('LIFF初期化エラー:', err);
+      restoreLocalName();
+    }
+  }
+
+  function restoreLocalName() {
+    const savedName = localStorage.getItem('bento_username');
+    if (savedName) {
+      document.getElementById('userNameInput').value = savedName;
+    }
+  }
+
+  function toggleTheme() {
+    document.body.classList.toggle('dark');
+    localStorage.setItem('bento_dark', document.body.classList.contains('dark') ? '1' : '0');
+  }
+
+  function saveUserName() {
+    const name = document.getElementById('userNameInput').value.trim();
+    localStorage.setItem('bento_username', name);
+    syncMyExistingOrder();
+  }
+
+  function switchView(view) {
+    document.getElementById('tabOrder').classList.toggle('active', view === 'order');
+    document.getElementById('tabSummary').classList.toggle('active', view === 'summary');
+    document.getElementById('viewOrder').classList.toggle('hidden', view !== 'order');
+    document.getElementById('viewSummary').classList.toggle('hidden', view !== 'summary');
+    document.getElementById('bottomBar').classList.toggle('hidden', view !== 'order');
+    if (view === 'summary') renderSummary();
+  }
+
+  async function loadData() {
+    try {
+      const res = await fetch(GAS_URL);
+      const data = await res.json();
+      if (data.status === 'success') {
+        menus = data.menus;
+        orders = data.orders;
+        renderCategories();
+        syncMyExistingOrder();
+        renderMenu();
+        renderSummary();
+      }
+    } catch (e) {
+      document.getElementById('menuList').innerHTML = '<div class="loader">読み込みに失敗しました。GASのURL設定を確認してください。</div>';
+    }
+  }
+
+  function syncMyExistingOrder() {
+    const myName = document.getElementById('userNameInput').value.trim();
+    if (!myName) return;
+    const myOrders = orders.filter(o => o.userName === myName);
+    if (myOrders.length > 0) {
+      cart = {};
+      myOrders.forEach(o => { cart[o.itemName] = o.qty; });
+      renderMenu();
+      updateMyTotal();
+    }
+  }
+
+  function renderCategories() {
+    const cats = ['すべて', ...new Set(menus.map(m => m.category))];
+    const container = document.getElementById('categoryTabs');
+    container.innerHTML = cats.map(c => `
+      <div class="cat-chip ${c === selectedCategory ? 'active' : ''}" onclick="selectCategory('${c}')">${c}</div>
+    `).join('');
+  }
+
+  function selectCategory(cat) {
+    selectedCategory = cat;
+    renderCategories();
+    renderMenu();
+  }
+
+  function renderMenu() {
+    const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+    const filtered = menus.filter(m => {
+      const matchCat = selectedCategory === 'すべて' || m.category === selectedCategory;
+      const matchWord = !keyword || m.name.toLowerCase().includes(keyword);
+      return matchCat && matchWord;
+    });
+
+    const listEl = document.getElementById('menuList');
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="loader">該当するメニューがありません</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(m => {
+      const qty = cart[m.name] || 0;
+      const safeName = m.name.replace(/'/g, "\\'");
+      return `
+        <div class="menu-item">
+          <div class="menu-info">
+            <div class="menu-cat">${m.category}</div>
+            <div class="menu-name">${m.name}</div>
+            <div class="menu-price">${m.price.toLocaleString()}円</div>
+          </div>
+          <div class="qty-ctrl">
+            <button class="qty-btn" onclick="changeQty('${safeName}', -1)">－</button>
+            <span class="qty-val">${qty}</span>
+            <button class="qty-btn plus" onclick="changeQty('${safeName}', 1)">＋</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    updateMyTotal();
+  }
+
+  function changeQty(name, delta) {
+    const current = cart[name] || 0;
+    const next = Math.max(0, current + delta);
+    if (next === 0) delete cart[name];
+    else cart[name] = next;
+    renderMenu();
+  }
+
+  function updateMyTotal() {
+    let totalQty = 0;
+    let totalPrice = 0;
+    for (const [name, qty] of Object.entries(cart)) {
+      const item = menus.find(m => m.name === name);
+      if (item) {
+        totalQty += qty;
+        totalPrice += item.price * qty;
+      }
+    }
+    document.getElementById('myQty').textContent = totalQty;
+    document.getElementById('myTotal').textContent = totalPrice.toLocaleString();
+  }
+
+  async function submitOrder() {
+    const userName = document.getElementById('userNameInput').value.trim();
+    if (!userName) {
+      alert('お名前を入力してください！');
+      document.getElementById('userNameInput').focus();
+      return;
+    }
+    if (!isLiffLoggedIn) {
+      localStorage.setItem('bento_username', userName);
+    }
+
+    const items = [];
+    for (const [name, qty] of Object.entries(cart)) {
+      const item = menus.find(m => m.name === name);
+      if (item && qty > 0) {
+        items.push({ name: item.name, price: item.price, qty: qty });
+      }
+    }
+
+    const msg = items.length > 0
+      ? `${userName}さんの注文（計${items.reduce((s,i)=>s+i.qty,0)}個）を送信しますか？`
+      : `${userName}さんの注文を取り消しますか？`;
+    if (!confirm(msg)) return;
+
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = '送信中...';
+
+    try {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        body: JSON.stringify({ userName: userName, items: items })
+      });
+      const result = await res.json();
+      if (result.status === 'success') {
+        alert('注文を登録しました！');
+        await loadData();
+        switchView('summary');
+      } else {
+        alert('エラーが発生しました: ' + result.message);
+      }
+    } catch (e) {
+      alert('通信エラーが発生しました。');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '注文を送信する';
+    }
+  }
+
+  function renderSummary() {
+    let grandQty = 0;
+    let grandTotal = 0;
+    const itemMap = {};
+    const userMap = {};
+
+    orders.forEach(o => {
+      grandQty += o.qty;
+      grandTotal += o.subtotal;
+
+      if (!itemMap[o.itemName]) itemMap[o.itemName] = { qty: 0, subtotal: 0 };
+      itemMap[o.itemName].qty += o.qty;
+      itemMap[o.itemName].subtotal += o.subtotal;
+
+      if (!userMap[o.userName]) userMap[o.userName] = { items: [], total: 0 };
+      userMap[o.userName].items.push(`${o.itemName} ×${o.qty}`);
+      userMap[o.userName].total += o.subtotal;
+    });
+
+    document.getElementById('grandQty').textContent = grandQty;
+    document.getElementById('grandTotal').textContent = grandTotal.toLocaleString();
+    document.getElementById('orderCountBadge').textContent = Object.keys(userMap).length + '人';
+
+    const itemListEl = document.getElementById('itemSummaryList');
+    const itemKeys = Object.keys(itemMap);
+    if (itemKeys.length === 0) {
+      itemListEl.innerHTML = '<div class="loader">まだ注文がありません</div>';
+    } else {
+      itemListEl.innerHTML = itemKeys.map(name => `
+        <div class="summary-row">
+          <span>${name}</span>
+          <strong>${itemMap[name].qty}個（${itemMap[name].subtotal.toLocaleString()}円）</strong>
+        </div>
+      `).join('');
+    }
+
+    const userListEl = document.getElementById('userSummaryList');
+    const userKeys = Object.keys(userMap);
+    if (userKeys.length === 0) {
+      userListEl.innerHTML = '<div class="loader">まだ注文がありません</div>';
+    } else {
+      userListEl.innerHTML = userKeys.map(u => `
+        <div class="user-block">
+          <div class="user-header">
+            <span>${u}</span>
+            <span>${userMap[u].total.toLocaleString()}円</span>
+          </div>
+          <div class="user-items">${userMap[u].items.join('、')}</div>
+        </div>
+      `).join('');
+    }
+  }
+
+  // LINEグループへの集計結果送信
+  async function shareToLine() {
+    if (orders.length === 0) {
+      alert('共有する注文データがありません。');
+      return;
+    }
+    let grandQty = 0;
+    let grandTotal = 0;
+    const itemMap = {};
+    const userMap = {};
+
+    orders.forEach(o => {
+      grandQty += o.qty;
+      grandTotal += o.subtotal;
+      itemMap[o.itemName] = (itemMap[o.itemName] || 0) + o.qty;
+      if (!userMap[o.userName]) userMap[o.userName] = { items: [], total: 0 };
+      userMap[o.userName].items.push(`${o.itemName}×${o.qty}`);
+      userMap[o.userName].total += o.subtotal;
+    });
+
+    let text = `🍱【ほっともっと注文まとめ】\n`;
+    text += `合計：${grandQty}個 ／ ${grandTotal.toLocaleString()}円\n\n`;
+    text += `■ 商品別合計\n`;
+    for (const [name, qty] of Object.entries(itemMap)) {
+      text += `・${name}：${qty}個\n`;
+    }
+    text += `\n■ 個人別内訳\n`;
+    for (const [u, data] of Object.entries(userMap)) {
+      text += `・${u}（${data.total.toLocaleString()}円）：${data.items.join('、')}\n`;
+    }
+
+    // LIFF内（グループトーク等から起動中）なら、今のトークに直接メッセージを投稿
+    if (isLiffLoggedIn && liff.isInClient()) {
+      try {
+        await liff.sendMessages([{ type: 'text', text: text }]);
+        alert('LINEグループに集計結果を送信しました！');
+        liff.closeWindow();
+        return;
+      } catch (err) {
+        console.warn('直接送信失敗、共有画面へフォールバック:', err);
+      }
+    }
+
+    // 外部ブラウザや直接送信不可の場合は共有画面を開く
+    const lineUrl = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
+    window.open(lineUrl, '_blank');
+  }
+</script>
+</body>
+</html>
